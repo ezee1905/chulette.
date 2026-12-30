@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A192F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Chuleta</title>
+<link rel="icon" id="ico">
+<link rel="apple-touch-icon" id="touch">
+<link rel="manifest" id="mani">
+<style>
+:root{--bg:#0A192F;--card:#05080F;--line:rgba(255,255,255,.08);--gold:#FACC15;--txt:#fff;--sub:#CBD5E1;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgba(10,25,47,.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+h1{margin:0;font:italic 700 26px Georgia,serif;color:var(--gold)}
+h2{font-size:16px;margin:20px 0 8px}
+small,.sub{color:var(--sub);font-size:13px}
+main{max-width:560px;margin:auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px}
+.gold{border-color:rgba(250,204,21,.22)}
+.boca{border-left:4px solid #FACC15;background:linear-gradient(100deg,#0b2450,var(--card) 60%)}
+.central{border-left:4px solid #3b82f6;background:linear-gradient(100deg,#132c63,var(--card) 45%,#2a2405)}
+.days{text-align:center;padding:22px}
+.days b{display:block;font:700 64px/1.1 Georgia,serif;color:var(--gold)}
+button,input,select,textarea{font:inherit;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px;min-height:42px}
+button{cursor:pointer;transition:transform .1s}
+button:active{transform:scale(.98)}
+.pri{background:var(--gold);color:#0A192F;font-weight:700;border:0}
+.on{border-color:var(--gold);color:var(--gold)}
+input:not([type=checkbox]),textarea,select{width:100%}
+textarea{min-height:90px}
+label{display:block;margin:8px 0;color:var(--sub);font-size:13px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.row select{width:auto;flex:1}
+.badge{float:right;font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid currentColor}
+.Confirmado,.Jugado{color:#4ade80}.Porconfirmar,.Reprogramado{color:#fbbf24}.Suspendido{color:#fca5a5}
+.done span{text-decoration:line-through;opacity:.5}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--gold)}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{background:none;border:0;font-size:12px;color:var(--sub);padding:4px}
+nav button[aria-selected=true]{color:var(--gold)}
+svg{width:24px;height:24px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+dialog{width:min(94vw,480px);max-height:88vh;background:var(--card);color:var(--txt);border:1px solid rgba(250,204,21,.22);border-radius:20px;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--gold);color:#0A192F;font-weight:700;padding:8px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header><div><h1>Chuleta</h1><small id="sub"></small></div><button data-a="tab" data-v="ajustes" aria-label="Respaldo y ajustes">Respaldo</button></header>
+<main id="app"></main>
+<nav role="tablist" id="nav"></nav>
+<dialog id="dlg" aria-modal="true"></dialog>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+// ===== Datos =====
+const KEY='chuleta_pwa_v1', CLUBS=['Boca Juniors','Rosario Central'],
+ EST=['Por confirmar','Confirmado','Suspendido','Reprogramado','Jugado'],
+ CATS=['Salida','Casa','Viaje','Pendiente'];
+const $=s=>document.querySelector(s);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const txt=v=>typeof v==='string'?v:'';
+const seed=()=>({v:1,cfg:{a:'Ezequiel',b:'Julieta',desde:''},nota:'',
+ partidos:[
+  {id:uid(),club:CLUBS[0],rival:'Palmeiras',comp:'Libertadores',fecha:'2027-02-17T21:30',estado:'Por confirmar',nota:'Ejemplo editable: verificá la fecha',sede:'',marcador:''},
+  {id:uid(),club:CLUBS[1],rival:'Rival a definir',comp:'Torneo local',fecha:'2027-01-30T19:00',estado:'Por confirmar',nota:'Ejemplo editable, horario tentativo',sede:'Gigante de Arroyito',marcador:''}],
+ planes:[{id:uid(),t:'Picnic con mate',cat:'Salida',ok:false}],
+ msgs:[{id:uid(),t:'Te quiero. No te olvides.',pin:true}]});
+// Valida y completa datos (al cargar e importar)
+function normalizar(d){
+ if(!d||d.v!==1||!d.cfg||![d.partidos,d.planes,d.msgs].every(Array.isArray))throw Error('estructura');
+ const obj=x=>x&&typeof x==='object';
+ return {v:1,nota:txt(d.nota),cfg:{a:txt(d.cfg.a),b:txt(d.cfg.b),desde:txt(d.cfg.desde)},
+  partidos:d.partidos.filter(obj).map(p=>({id:uid(),club:CLUBS.includes(p.club)?p.club:CLUBS[0],rival:txt(p.rival),comp:txt(p.comp),fecha:txt(p.fecha),estado:EST.includes(p.estado)?p.estado:EST[0],nota:txt(p.nota),sede:txt(p.sede),marcador:txt(p.marcador)})),
+  planes:d.planes.filter(obj).map(p=>({id:uid(),t:txt(p.t),cat:CATS.includes(p.cat)?p.cat:'Pendiente',ok:!!p.ok})),
+  msgs:d.msgs.filter(obj).map(m=>({id:uid(),t:txt(m.t),pin:!!m.pin}))};
+}
+let db, raw=null;
+try{raw=localStorage.getItem(KEY);db=raw?normalizar(JSON.parse(raw)):seed()}
+catch(e){try{if(raw)localStorage.setItem(KEY+'_roto',raw)}catch(_){}db=seed()}
+function guardar(msg){
+ try{localStorage.setItem(KEY,JSON.stringify(db));if(msg)toast(msg)}
+ catch(e){toast('No se pudo guardar')}
+}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.className='show';clearTimeout(tt);tt=setTimeout(()=>t.className='',1800)}
+
+// ===== Vistas =====
+let tab='inicio', fClub='Todos', verJ=false, verS=false, fCat='Todas';
+const fecha=f=>{const d=new Date(f);return isNaN(d)?'Fecha a definir':d.toLocaleString('es-AR',{weekday:'short',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})};
+const btn=(a,id,label,cls='',extra='')=>`<button class="${cls}" data-a="${a}" data-id="${id}" ${extra}>${label}</button>`;
+const opts=(list,sel)=>list.map(o=>`<option ${o===sel?'selected':''}>${o}</option>`).join('');
+const vacio=t=>`<div class="card sub">${t}</div>`;
+const orden=(a,b)=>(a.fecha||'9').localeCompare(b.fecha||'9');
+function tiempo(){
+ const s=db.cfg.desde; if(!s)return '<b>♡</b>Cargá la fecha de inicio en Ajustes';
+ const i=new Date(s+'T00:00'),h=new Date();h.setHours(0,0,0,0);
+ const dias=Math.round((h-i)/864e5); if(!(dias>=0))return '<b>♡</b>La fecha de inicio todavía no llegó';
+ let m=(h.getFullYear()-i.getFullYear())*12+h.getMonth()-i.getMonth();
+ // Suma meses sin pasarse del último día del mes
+ const mas=n=>{const x=new Date(i.getFullYear(),i.getMonth()+n,1);x.setDate(Math.min(i.getDate(),new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return x};
+ if(mas(m)>h)m--;
+ return `<b>${dias}</b>días juntos<br><small>${Math.floor(m/12)} años, ${m%12} meses y ${Math.round((h-mas(m))/864e5)} días</small>`;
+}
+function partido(p,acciones=true){
+ return `<div class="card ${p.club===CLUBS[0]?'boca':'central'}">
+ <span class="badge ${p.estado.replace(/ /g,'')}">${p.estado}</span><small>${p.club}</small>
+ <h2 style="margin:6px 0">vs ${esc(p.rival)} ${p.marcador?`<span style="color:var(--gold)">${esc(p.marcador)}</span>`:''}</h2>
+ <div class="sub">${esc(p.comp)}<br>${fecha(p.fecha)}${p.sede?'<br>'+esc(p.sede):''}</div>
+ ${p.nota?`<div>“${esc(p.nota)}”</div>`:''}
+ ${acciones?`<div class="row">${btn('editP',p.id,'Editar')}${btn('score',p.id,'Marcador')}<select data-c="estado" data-id="${p.id}" aria-label="Cambiar estado">${opts(EST,p.estado)}</select>${btn('del',p.id,'Borrar','','data-v="partidos"')}</div>`:''}</div>`;
+}
+const vistas={
+ inicio(){
+  const ahora=Date.now()-3*36e5;
+  const prox=db.partidos.filter(p=>!['Jugado','Suspendido'].includes(p.estado)&&!(new Date(p.fecha)<ahora)).sort(orden)[0];
+  const plan=db.planes.find(p=>!p.ok);
+  return `<div class="card gold days" id="cont">${tiempo()}</div>
+  <label>Dedicatoria de hoy<textarea id="nota" placeholder="Escribí algo lindo…">${esc(db.nota)}</textarea></label>
+  <h2>Próximo partido</h2>${prox?partido(prox,false):vacio('No hay partidos por venir. Sumá uno en Partidos.')}
+  <h2>Siguiente plan</h2>${plan?`<div class="card">${esc(plan.t)}<br><small>${plan.cat}</small></div>`:vacio('Todo hecho. Toca inventar un plan nuevo.')}`;
+ },
+ partidos(){
+  const l=db.partidos.filter(p=>(fClub==='Todos'||p.club===fClub)&&(verJ||p.estado!=='Jugado')&&(verS||p.estado!=='Suspendido')).sort(orden);
+  return `<div class="row">${['Todos',...CLUBS].map(c=>btn('club','',c,c===fClub?'on':'',`data-v="${c}"`)).join('')}</div>
+  <div class="row">${btn('verJ','',(verJ?'Ocultar':'Mostrar')+' jugados')}${btn('verS','',(verS?'Ocultar':'Mostrar')+' suspendidos')}</div>
+  <div class="row">${btn('editP','','Agregar partido','pri')}${btn('pegar','','Pegar varios')}</div>
+  ${l.map(p=>partido(p)).join('')||vacio('No hay partidos con este filtro.')}`;
+ },
+ pareja(){
+  const l=db.planes.filter(p=>fCat==='Todas'||p.cat===fCat);
+  return `<h2>Planes y citas</h2><small>${db.planes.filter(p=>p.ok).length} / ${db.planes.length} completados</small>
+  <div class="row">${['Todas',...CATS].map(c=>btn('cat','',c,c===fCat?'on':'',`data-v="${c}"`)).join('')}</div>
+  ${btn('editPlan','','Agregar plan','pri')}
+  ${l.map(p=>`<div class="card ${p.ok?'done':''}"><label class="row"><input type="checkbox" data-c="ok" data-id="${p.id}" ${p.ok?'checked':''}><span>${esc(p.t)} <small>${p.cat}</small></span></label><div class="row">${btn('editPlan',p.id,'Editar')}${btn('del',p.id,'Borrar','','data-v="planes"')}</div></div>`).join('')||vacio('Sin planes acá. ¿A dónde quieren ir?')}
+  <h2>Mensajitos anclados</h2>${btn('editMsg','','Agregar mensajito','pri')}
+  ${[...db.msgs].sort((a,b)=>b.pin-a.pin).map(m=>`<div class="card ${m.pin?'gold':''}">${esc(m.t)}<div class="row">${btn('pin',m.id,m.pin?'Desfijar':'Fijar')}${btn('subir',m.id,'↑','','aria-label="Subir"')}${btn('copiar',m.id,'Copiar')}${btn('editMsg',m.id,'Editar')}${btn('del',m.id,'Borrar','','data-v="msgs"')}</div></div>`).join('')||vacio('Dejale un mensajito.')}`;
+ },
+ ajustes(){
+  const c=db.cfg;
+  return `<form class="card" data-f="cfg"><label>Tu nombre<input name="a" value="${esc(c.a)}"></label><label>Su nombre<input name="b" value="${esc(c.b)}"></label><label>Juntos desde<input type="date" name="desde" value="${esc(c.desde)}"></label><button class="pri">Guardar</button></form>
+  <div class="card"><h2 style="margin-top:0">Respaldo</h2><div class="row">${btn('exportar','','Exportar JSON','pri')}${btn('copiarJSON','','Copiar JSON')}</div><label>Importar archivo (reemplaza todo)<input type="file" accept=".json,application/json" data-c="importar"></label>${btn('reset','','Restaurar datos de ejemplo')}</div>
+  <div class="card sub"><b>Instalar</b><br>Android (Chrome): menú ⋮, “Agregar a pantalla principal”.<br>iPhone (Safari): Compartir, “Agregar a inicio”.<br>Los datos quedan en cada celular. Para pasarlos al otro, exportá e importá.</div>`;
+ }
+};
+const ICONOS={inicio:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',partidos:'<circle cx="12" cy="12" r="9"/><path d="M12 8l4 3-1.5 5h-5L8 11z"/>',pareja:'<path d="M12 20S3 14.500 3 8.500C3 4 9 3 12 7c3-4 9-3 9 1.500 0 6-9 11.500-9 11.500z"/>',ajustes:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.500"/><circle cx="15" cy="17" r="2.500"/>'};
+function render(){
+ $('#sub').textContent=[db.cfg.a,db.cfg.b].filter(Boolean).join(' y ')+', en el bolsillo';
+ $('#app').innerHTML=vistas[tab]();
+ $('#nav').innerHTML=Object.keys(ICONOS).map(k=>`<button role="tab" aria-selected="${k===tab}" data-a="tab" data-v="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[k]}</svg>${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
+}
+
+// ===== Modales =====
+function modal(titulo,campos,onOk){
+ const d=$('#dlg');
+ d.innerHTML=`<form><h2 style="margin-top:0">${titulo}</h2>${campos}<div class="row"><button class="pri">Guardar</button><button type="button" data-a="cerrar">Cancelar</button></div></form>`;
+ d.querySelector('form').onsubmit=e=>{e.preventDefault();if(onOk(Object.fromEntries(new FormData(e.target)))!==false){d.close();render()}};
+ d.showModal();
+}
+const campo=(l,n,v,extra='')=>`<label>${l}<input name="${n}" value="${esc(v)}" ${extra}></label>`;
+const lista=(l,n,o,v)=>`<label>${l}<select name="${n}">${opts(o,v)}</select></label>`;
+function upsert(col,id,datos,msg){
+ const x=db[col].find(i=>i.id===id);
+ x?Object.assign(x,datos):db[col].push({id:uid(),...datos});
+ guardar(msg);
+}
+// Importador: Club | rival | competición | fecha hora | estado | nota | sede
+function importarTexto(t){
+ let n=0;const mal=[];
+ t.split('\n').forEach((linea,i)=>{
+  if(!linea.trim())return;
+  const [c='',rival,comp='',f='',e='',nota='',sede='']=linea.split('|').map(s=>s.trim());
+  const club=/boca/i.test(c)?CLUBS[0]:/central/i.test(c)?CLUBS[1]:null;
+  const m=f.match(/^(\d{4})-(\d\d?)-(\d\d?)[ T]+(\d\d?):(\d\d)$/);
+  const estado=e?EST.find(x=>x.toLowerCase()===e.toLowerCase()):EST[0];
+  let iso='';
+  if(m){const [,y,mo,d,h,mi]=m.map(Number),x=new Date(y,mo-1,d,h,mi);
+   if(x.getMonth()===mo-1&&x.getDate()===d&&h<24&&mi<60){const z=v=>String(v).padStart(2,'0');iso=`${y}-${z(mo)}-${z(d)}T${z(h)}:${z(mi)}`}}
+  if(!club||!rival||!iso||!estado){mal.push(i+1);return}
+  db.partidos.push({id:uid(),club,rival,comp,fecha:iso,estado,nota,sede,marcador:''});n++;
+ });
+ return {n,mal};
+}
+async function copiar(t){
+ try{await navigator.clipboard.writeText(t);toast('Copiado')}
+ catch(e){prompt('Copiá el texto:',t)}
+}
+
+// ===== Acciones =====
+const acciones={
+ tab(_,v){tab=v;render();scrollTo(0,0)},
+ club(_,v){fClub=v;render()},cat(_,v){fCat=v;render()},
+ verJ(){verJ=!verJ;render()},verS(){verS=!verS;render()},
+ cerrar(){$('#dlg').close()},
+ editP(id){const p=db.partidos.find(x=>x.id===id)||{club:CLUBS[0],estado:EST[0]};
+  modal(id?'Editar partido':'Nuevo partido',lista('Club','club',CLUBS,p.club)+campo('Rival','rival',p.rival,'required')+campo('Competición','comp',p.comp)+campo('Fecha y hora','fecha',p.fecha,'type="datetime-local" required')+campo('Sede','sede',p.sede)+lista('Estado','estado',EST,p.estado)+campo('Marcador','marcador',p.marcador,'placeholder="2-1"')+campo('Cábala o nota','nota',p.nota),
+  d=>{if(!d.rival.trim()){toast('Falta el rival');return false}upsert('partidos',id,d,'Partido guardado')})},
+ score(id){const p=db.partidos.find(x=>x.id===id);
+  modal('Marcador',campo(esc(p.club)+' primero','marcador',p.marcador,'placeholder="2-1"'),d=>upsert('partidos',id,d,'Marcador guardado'))},
+ pegar(){modal('Pegar varios partidos',`<small>Uno por línea:<br>Boca | Palmeiras | Libertadores | 2027-02-17 21:30 | Confirmado | Cábala</small><textarea name="t" required></textarea>`,
+  d=>{const r=importarTexto(d.t);guardar();alert(`Agregados: ${r.n}\nLíneas con error: ${r.mal.join(', ')||'ninguna'}`);
+   if(r.mal.length){const a=$('#dlg textarea'),l=a.value.split('\n');a.value=r.mal.map(i=>l[i-1]).join('\n');render();return false}})},
+ editPlan(id){const p=db.planes.find(x=>x.id===id)||{cat:'Salida'};
+  modal('Plan',campo('Qué van a hacer','t',p.t,'required')+lista('Categoría','cat',CATS,p.cat),d=>upsert('planes',id,id?d:{...d,ok:false},'Plan guardado'))},
+ editMsg(id){const m=db.msgs.find(x=>x.id===id)||{};
+  modal('Mensajito',`<label>Mensaje<textarea name="t" required>${esc(m.t)}</textarea></label>`,d=>upsert('msgs',id,id?d:{...d,pin:false},'Mensajito guardado'))},
+ del(id,col){if(!confirm('¿Borrar? No se puede deshacer.'))return;db[col]=db[col].filter(x=>x.id!==id);guardar('Borrado');render()},
+ pin(id){const m=db.msgs.find(x=>x.id===id);m.pin=!m.pin;guardar();render()},
+ subir(id){const m=db.msgs.find(x=>x.id===id),grupo=db.msgs.filter(x=>x.pin===m.pin),prev=grupo[grupo.indexOf(m)-1];
+  if(!prev)return;const i=db.msgs.indexOf(m),j=db.msgs.indexOf(prev);[db.msgs[i],db.msgs[j]]=[prev,m];guardar();render()},
+ copiar(id){copiar(db.msgs.find(x=>x.id===id).t)},
+ copiarJSON(){copiar(JSON.stringify(db,null,2))},
+ exportar(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='chuleta-respaldo.json';document.body.append(a);a.click();a.remove();toast('Exportado. Si no bajó, usá Copiar JSON')},
+ reset(){if(confirm('Esto borra todos tus datos y carga los de ejemplo. ¿Seguir?')){db=seed();guardar('Datos de ejemplo');render()}}
+};
+document.addEventListener('click',e=>{
+ if(e.target===$('#dlg'))return $('#dlg').close(); // clic fuera
+ const b=e.target.closest('[data-a]');if(b)acciones[b.dataset.a](b.dataset.id,b.dataset.v);
+});
+document.addEventListener('change',async e=>{
+ const t=e.target,c=t.dataset.c;if(!c)return;
+ if(c==='estado'){db.partidos.find(x=>x.id===t.dataset.id).estado=t.value;guardar('Estado actualizado')}
+ if(c==='ok'){db.planes.find(x=>x.id===t.dataset.id).ok=t.checked;guardar('Guardado')}
+ if(c==='importar'&&t.files[0]){
+  try{const nuevo=normalizar(JSON.parse(await t.files[0].text()));if(!confirm('¿Reemplazar los datos actuales?'))return;db=nuevo;guardar('Importado')}
+  catch(_){toast('Ese archivo no es un respaldo válido')}
+ }
+ render();
+});
+let nt;
+document.addEventListener('input',e=>{if(e.target.id==='nota'){db.nota=e.target.value;clearTimeout(nt);nt=setTimeout(()=>guardar('Nota guardada'),700)}});
+document.addEventListener('submit',e=>{if(e.target.dataset.f==='cfg'){e.preventDefault();Object.assign(db.cfg,Object.fromEntries(new FormData(e.target)));guardar('Ajustes guardados');render()}});
+addEventListener('pagehide',()=>guardar());
+// Sincroniza si hay otra pestaña abierta
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)try{db=normalizar(JSON.parse(e.newValue));render()}catch(_){}});
+setInterval(()=>{const c=$('#cont');if(c)c.innerHTML=tiempo()},60000);
+
+// ===== PWA: ícono y manifest embebidos =====
+(function(){
+ const svg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0A192F"/><path fill="#FACC15" d="M256 400S96 300 96 200c0-85 115-105 160-30 45-75 160-55 160 30 0 100-160 200-160 200z"/></svg>');
+ $('#ico').href=svg;$('#touch').href=svg;
+ // iOS necesita PNG para el ícono
+ const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=180;c.getContext('2d').drawImage(img,0,0,180,180);$('#touch').href=c.toDataURL()};img.src=svg;
+ const url=location.href.split(/[?#]/)[0];
+ $('#mani').href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify({name:'Chuleta',short_name:'Chuleta',start_url:url,scope:url.replace(/[^/]*$/,''),display:'standalone',background_color:'#0A192F',theme_color:'#0A192F',icons:[{src:svg,sizes:'any',type:'image/svg+xml'}]}));
+})();
+render();
+</script>
+</body>
+</html>
